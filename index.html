@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>元号ぷよぷよ</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="sidebar-left">
+            <div class="info-box">
+                <h2>SCORE</h2>
+                <div id="score">0</div>
+            </div>
+            <div class="info-box">
+                <h2>NEXT</h2>
+                <div id="next-puyo">
+                    <div id="next1" class="puyo-circle"></div>
+                    <div id="next2" class="puyo-circle"></div>
+                </div>
+            </div>
+            <div class="info-box" id="instructions">
+                <h3>操作方法</h3>
+                <p>← / → : 移動</p>
+                <p>↑ : 右回転</p>
+                <p>↓ : 左回転</p>
+                <p>Space : 即時落下確定</p>
+            </div>
+        </div>
+
+        <div id="play-field-container">
+            <div id="play-field"></div>
+            <div id="chain-overlay"></div>
+            <div id="start-overlay">
+                <button id="start-button" onclick="startGame()">START</button>
+            </div>
+        </div>
+
+        <div id="history-container">
+            <h2>HISTORY</h2>
+            <div id="history-list"></div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="config.js"></script>
+    <script>
+        // 12x8マスに変更
+        const ROW = 12;
+        const COL = 8;
+        let field = Array.from({ length: ROW }, () => Array(COL).fill(null));
+        let score = 0;
+
+        // 横8マスに合わせて初期位置を「3」にセット
+        let currentPuyo = {
+            x1: 3, y1: 1, char1: '', color1: '',
+            x2: 3, y2: 0, char2: '', color2: '',
+            rot: 0 
+        };
+        let nextPuyoData = { char1: '', color1: '', char2: '', color2: '' };
+        let isLocking = false;
+        let gameInterval = null;
+        let isGameStarted = false; 
+
+        const fieldElement = document.getElementById('play-field');
+        const chainOverlay = document.getElementById('chain-overlay');
+        const scoreElement = document.getElementById('score');
+        const next1Element = document.getElementById('next1');
+        const next2Element = document.getElementById('next2');
+        const historyListElement = document.getElementById('history-list');
+        const startOverlay = document.getElementById('start-overlay');
+
+        function init() {
+            fieldElement.innerHTML = '';
+            for (let r = 0; r < ROW; r++) {
+                for (let c = 0; c < COL; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${r}-${c}`;
+                    fieldElement.appendChild(cell);
+                }
+            }
+            
+            initCharacterPool();
+            setNextPuyo();
+            draw();
+            
+            window.addEventListener('keydown', handleInput);
+        }
+
+        function startGame() {
+            if (isGameStarted) return;
+            isGameStarted = true;
+            startOverlay.style.display = 'none';
+            spawnPuyo();
+            gameInterval = setInterval(gameTick, 1000);
+        }
+
+        function setNextPuyo() {
+            let c1 = getRandomChar();
+            let c2 = getRandomChar();
+            while (checkImmediateMatch(c1, c2)) {
+                c1 = getRandomChar();
+                c2 = getRandomChar();
+            }
+
+            nextPuyoData.char1 = c1;
+            nextPuyoData.color1 = getPuyoColorClass(c1);
+            nextPuyoData.char2 = c2;
+            nextPuyoData.color2 = getPuyoColorClass(c2);
+
+            next1Element.textContent = nextPuyoData.char2;
+            next1Element.className = `puyo-circle ${nextPuyoData.color2}`;
+            next2Element.textContent = nextPuyoData.char1;
+            next2Element.className = `puyo-circle ${nextPuyoData.color1}`;
+        }
+
+        function spawnPuyo() {
+            currentPuyo.x1 = 3;
+            currentPuyo.y1 = 1;
+            currentPuyo.char1 = nextPuyoData.char1;
+            currentPuyo.color1 = nextPuyoData.color1;
+            
+            currentPuyo.x2 = 3;
+            currentPuyo.y2 = 0;
+            currentPuyo.char2 = nextPuyoData.char2;
+            currentPuyo.color2 = nextPuyoData.color2;
+            
+            currentPuyo.rot = 0;
+
+            if (field[currentPuyo.y1][currentPuyo.x1] || field[currentPuyo.y2][currentPuyo.x2]) {
+                alert("GAME OVER\nSCORE: " + score);
+                clearInterval(gameInterval);
+                return false;
+            }
+            setNextPuyo();
+            draw();
+            return true;
+        }
+
+        function draw() {
+            for (let r = 0; r < ROW; r++) {
+                for (let c = 0; c < COL; c++) {
+                    const cell = document.getElementById(`cell-${r}-${c}`);
+                    if (!cell) continue;
+                    cell.innerHTML = '';
+                    if (field[r][c]) {
+                        const puyo = document.createElement('div');
+                        puyo.className = `puyo ${field[r][c].color}`;
+                        puyo.textContent = field[r][c].char;
+                        cell.appendChild(puyo);
+                    }
+                }
+            }
+
+            if (isGameStarted && !isLocking) {
+                drawLivePuyo(currentPuyo.y1, currentPuyo.x1, currentPuyo.char1, currentPuyo.color1);
+                drawLivePuyo(currentPuyo.y2, currentPuyo.x2, currentPuyo.char2, currentPuyo.color2);
+            }
+            scoreElement.textContent = score;
+        }
+
+        function drawLivePuyo(r, c, char, color) {
+            if (r >= 0 && r < ROW && c >= 0 && c < COL) {
+                const cell = document.getElementById(`cell-${r}-${c}`);
+                if (cell) {
+                    const puyo = document.createElement('div');
+                    puyo.className = `puyo active ${color}`;
+                    puyo.textContent = char;
+                    cell.appendChild(puyo);
+                }
+            }
+        }
+
+        function gameTick() {
+            if (!isGameStarted || isLocking) return;
+            if (canMove(currentPuyo.x1, currentPuyo.y1 + 1, currentPuyo.x2, currentPuyo.y2 + 1)) {
+                currentPuyo.y1++;
+                currentPuyo.y2++;
+                draw();
+            } else {
+                lockAndProcess();
+            }
+        }
+
+        function canMove(nx1, ny1, nx2, ny2) {
+            if (nx1 < 0 || nx1 >= COL || ny1 >= ROW) return false;
+            if (nx2 < 0 || nx2 >= COL || ny2 >= ROW) return false;
+            if (ny1 >= 0 && field[ny1][nx1]) return false;
+            if (ny2 >= 0 && field[ny2][nx2]) return false;
+            return true;
+        }
+
+        function handleInput(e) {
+            if (!isGameStarted || isLocking) return;
+            
+            let nx1 = currentPuyo.x1;
+            let ny1 = currentPuyo.y1;
+            let nx2 = currentPuyo.x2;
+            let ny2 = currentPuyo.y2;
+            let nrot = currentPuyo.rot;
+
+            const key = e.key;
+
+            if (key === ' ') {
+                while (canMove(currentPuyo.x1, currentPuyo.y1 + 1, currentPuyo.x2, currentPuyo.y2 + 1)) {
+                    currentPuyo.y1++;
+                    currentPuyo.y2++;
+                }
+                draw();
+                lockAndProcess();
+                e.preventDefault();
+                return;
+            }
+
+            switch (key) {
+                case 'ArrowLeft':
+                    nx1--; nx2--;
+                    if (canMove(nx1, ny1, nx2, ny2)) {
+                        currentPuyo.x1 = nx1; currentPuyo.x2 = nx2;
+                    }
+                    break;
+                case 'ArrowRight':
+                    nx1++; nx2++;
+                    if (canMove(nx1, ny1, nx2, ny2)) {
+                        currentPuyo.x1 = nx1; currentPuyo.x2 = nx2;
+                    }
+                    break;
+                case 'ArrowUp':
+                    nrot = (nrot + 1) % 4;
+                    applyRotation(nrot);
+                    break;
+                case 'ArrowDown':
+                    nrot = (nrot + 3) % 4;
+                    applyRotation(nrot);
+                    break;
+                default:
+                    return;
+            }
+            draw();
+            e.preventDefault();
+        }
+
+        function applyRotation(nrot) {
+            let offset = [{x:0, y:-1}, {x:1, y:0}, {x:0, y:1}, {x:-1, y:0}][nrot];
+            let nx2 = currentPuyo.x1 + offset.x;
+            let ny2 = currentPuyo.y1 + offset.y;
+
+            if (canMove(currentPuyo.x1, currentPuyo.y1, nx2, ny2)) {
+                currentPuyo.x2 = nx2;
+                currentPuyo.y2 = ny2;
+                currentPuyo.rot = nrot;
+            } else {
+                let kx1 = currentPuyo.x1 - offset.x;
+                let ky1 = currentPuyo.y1 - offset.y;
+                if (canMove(kx1, ky1, currentPuyo.x1, currentPuyo.y1)) {
+                    currentPuyo.x1 = kx1;
+                    currentPuyo.y1 = ky1;
+                    currentPuyo.x2 = kx1 + offset.x;
+                    currentPuyo.y2 = ky1 + offset.y;
+                    currentPuyo.rot = nrot;
+                }
+            }
+        }
+
+        function showChainPopUp(coords, chain) {
+            if (coords.length === 0) return;
+            
+            let sumR = 0, sumC = 0;
+            coords.forEach(c => { sumR += c.r; sumC += c.c; });
+            let avgR = sumR / coords.length;
+            let avgC = sumC / coords.length;
+
+            let topPos = avgR * 45 + 15; 
+            let leftPos = avgC * 45 + 10;
+
+            const pop = document.createElement('div');
+            pop.className = 'chain-popup';
+            pop.style.top = topPos + 'px';
+            pop.style.left = leftPos + 'px';
+            pop.textContent = `${chain}れんさ`;
+
+            chainOverlay.appendChild(pop);
+
+            setTimeout(() => {
+                pop.remove();
+            }, 600);
+        }
+
+        async function lockAndProcess() {
+            isLocking = true;
+            if (currentPuyo.y1 >= 0) field[currentPuyo.y1][currentPuyo.x1] = { char: currentPuyo.char1, color: currentPuyo.color1 };
+            if (currentPuyo.y2 >= 0) field[currentPuyo.y2][currentPuyo.x2] = { char: currentPuyo.char2, color: currentPuyo.color2 };
+            draw();
+
+            let chainCount = 0; 
+            let chainReaction = true;
+
+            while (chainReaction) {
+                let dropped = false;
+                do {
+                    dropped = false;
+                    for (let c = 0; c < COL; c++) {
+                        for (let r = ROW - 2; r >= 0; r--) {
+                            if (field[r][c] && !field[r + 1][c]) {
+                                field[r + 1][c] = field[r][c];
+                                field[r][c] = null;
+                                dropped = true;
+                            }
+                        }
+                    }
+                    if (dropped) {
+                        draw();
+                        await sleep(100);
+                    }
+                } while (dropped);
+
+                chainCount++;
+                let matchResult = checkEraMatches(field, ROW, COL, chainCount);
+
+                if (matchResult.matchedCoordinates.length > 0) {
+                    matchResult.matchedCoordinates.forEach(coord => {
+                        const cell = document.getElementById(`cell-${coord.r}-${coord.c}`);
+                        if (cell && cell.firstChild) {
+                            cell.firstChild.classList.add('flash-yellow');
+                        }
+                    });
+
+                    showChainPopUp(matchResult.matchedCoordinates, chainCount);
+                    await sleep(300);
+
+                    if (matchResult.matchedEras.length > 0) {
+                        const historyItem = document.createElement('div');
+                        historyItem.className = 'history-item';
+                        const uniqueEras = [...new Set(matchResult.matchedEras)];
+                        historyItem.textContent = uniqueEras.join('・');
+                        historyListElement.insertBefore(historyItem, historyListElement.firstChild);
+                    }
+
+                    score += matchResult.totalScore;
+                    matchResult.matchedCoordinates.forEach(coord => {
+                        field[coord.r][coord.c] = null;
+                    });
+                    draw();
+                    await sleep(200);
+                    chainReaction = true; 
+                } else {
+                    chainReaction = false;
+                }
+            }
+
+            isLocking = false;
+            spawnPuyo();
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
