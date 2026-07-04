@@ -24,18 +24,21 @@ function checkEraMatches(field, maxRow, maxCol, chainCount) {
         return str.split("").reverse().join("");
     }
 
-    function isSameColor(coords) {
-        if (coords.length === 0) return false;
-        let firstCoord = coords[0];
-        let firstColor = field[firstCoord.r][firstCoord.c].color;
-        
-        for (let i = 1; i < coords.length; i++) {
-            let c = coords[i];
-            if (field[c.r][c.c].color !== firstColor) {
-                return false;
-            }
+    function getColorPoint(color) {
+        return COLOR_POINT_MAP[color] || 0;
+    }
+
+    function calculateMatchScore(coords) {
+        if (!coords || coords.length < 2) return 0;
+
+        let score = 0;
+        for (let i = 0; i < coords.length - 1; i++) {
+            const left = field[coords[i].r][coords[i].c];
+            const right = field[coords[i + 1].r][coords[i + 1].c];
+            if (!left || !right) continue;
+            score += getColorPoint(left.color) + getColorPoint(right.color);
         }
-        return true;
+        return score;
     }
 
     // 1. 横方向の判定
@@ -53,24 +56,16 @@ function checkEraMatches(field, maxRow, maxCol, chainCount) {
                         currentCoords.push({ r: r, c: c + i });
                     }
 
-                    if (segment === era && isSameColor(currentCoords)) {
+                    if (segment === era) {
                         addCoordinates(currentCoords);
                         matchedEras.push(era);
-                        if (era.startsWith("天平") && era.includes("宝") || era.startsWith("天宝")) {
-                            totalScore += 30 * chainCount;
-                        } else {
-                            totalScore += 10 * chainCount;
-                        }
+                        totalScore += calculateMatchScore(currentCoords) * chainCount;
                     }
                     
-                    if (reverseString(segment) === era && isSameColor(currentCoords)) {
+                    if (reverseString(segment) === era) {
                         addCoordinates(currentCoords);
                         matchedEras.push(era);
-                        if (era.startsWith("天平") && era.includes("宝") || era.startsWith("天宝")) {
-                            totalScore += 30 * chainCount;
-                        } else {
-                            totalScore += 10 * chainCount;
-                        }
+                        totalScore += calculateMatchScore(currentCoords) * chainCount;
                     }
                 }
             });
@@ -92,24 +87,16 @@ function checkEraMatches(field, maxRow, maxCol, chainCount) {
                         currentCoords.push({ r: r + i, c: c });
                     }
 
-                    if (segment === era && isSameColor(currentCoords)) {
+                    if (segment === era) {
                         addCoordinates(currentCoords);
                         matchedEras.push(era);
-                        if (era.startsWith("天平") && era.includes("宝") || era.startsWith("天宝")) {
-                            totalScore += 30 * chainCount;
-                        } else {
-                            totalScore += 10 * chainCount;
-                        }
+                        totalScore += calculateMatchScore(currentCoords) * chainCount;
                     }
 
-                    if (reverseString(segment) === era && isSameColor(currentCoords)) {
+                    if (reverseString(segment) === era) {
                         addCoordinates(currentCoords);
                         matchedEras.push(era);
-                        if (era.startsWith("天平") && era.includes("宝") || era.startsWith("天宝")) {
-                            totalScore += 30 * chainCount;
-                        } else {
-                            totalScore += 10 * chainCount;
-                        }
+                        totalScore += calculateMatchScore(currentCoords) * chainCount;
                     }
                 }
             });

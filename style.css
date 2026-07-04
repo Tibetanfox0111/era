@@ -72,10 +72,29 @@ body {
     color: #111111;
 }
 
+.puyo-circle.shu { background-color: #ffb3b3; border-color: #ff6666; }
+.puyo-circle.ao  { background-color: #b3d9ff; border-color: #66b2ff; }
+.puyo-circle.sui { background-color: #b3f0bb; border-color: #66d977; }
+.puyo-circle.ki  { background-color: #fff3b3; border-color: #ffd666; }
+
 #instructions p {
     margin: 4px 0;
     font-size: 11px;
     text-align: left;
+    color: #666666;
+}
+
+#score-guide {
+    text-align: left;
+}
+
+#score-guide h3 {
+    text-align: center;
+}
+
+#score-guide p {
+    margin: 3px 0;
+    font-size: 11px;
     color: #666666;
 }
 
@@ -129,6 +148,20 @@ body {
     border-radius: 4px;
 }
 
+#overlay-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+#overlay-title {
+    font-size: 28px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+}
+
 #start-button {
     padding: 12px 35px;
     font-size: 22px;
@@ -174,7 +207,7 @@ body {
 
 #history-container {
     margin-left: 20px;
-    width: 260px; 
+    width: 720px; 
     height: 540px; 
     background-color: #fafafa;
     border: 4px solid #cccccc;
@@ -184,6 +217,47 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden; 
+}
+
+#history-container h2 {
+    margin: 0 0 10px 0;
+    font-size: 18px;
+    text-align: center;
+    color: #555555;
+    letter-spacing: 1px;
+    border-bottom: 2px solid #cccccc;
+    padding-bottom: 5px;
+    flex-shrink: 0; 
+}
+
+#history-list {
+    flex-grow: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-content: flex-start;
+    align-items: flex-start;
+    overflow: hidden;
+    font-size: 13px;
+    text-align: left;
+    font-weight: bold;
+    color: #333333;
+    padding-right: 2px;
+}
+
+.collection-item {
+    padding: 4px 7px;
+    border-radius: 4px;
+    background: #f0f0f0;
+    color: #111111;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.collection-item.collected {
+    color: #999999;
+    text-decoration: line-through;
+    background: #ececec;
 }
 
 #history-container h2 {
@@ -199,17 +273,21 @@ body {
 
 #history-list {
     flex-grow: 1;
-    overflow-y: scroll; 
-    font-size: 14px;
-    text-align: center;
+    font-size: 12px;
+    text-align: left;
     font-weight: bold;
     color: #333333;
     padding-right: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-content: flex-start;
 }
 
 .history-item {
-    padding: 8px 0;
-    border-bottom: 1px dashed #cccccc;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: #f0f0f0;
     animation: fadeIn 0.2s ease-out;
     white-space: nowrap;
 }

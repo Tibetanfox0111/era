@@ -19,6 +19,14 @@
                     <div id="next2" class="puyo-circle"></div>
                 </div>
             </div>
+            <div class="info-box" id="score-guide">
+                <h3>得点表</h3>
+                <p>朱：1pt</p>
+                <p>蒼：2pt</p>
+                <p>翠：3pt</p>
+                <p>黃：4pt</p>
+                <p>連鎖数×色点</p>
+            </div>
             <div class="info-box" id="instructions">
                 <h3>操作方法</h3>
                 <p>← / → : 移動</p>
@@ -32,12 +40,15 @@
             <div id="play-field"></div>
             <div id="chain-overlay"></div>
             <div id="start-overlay">
-                <button id="start-button" onclick="startGame()">START</button>
+                <div id="overlay-content">
+                    <div id="overlay-title">元号ぷよぷよ</div>
+                    <button id="start-button" onclick="startGame()">START</button>
+                </div>
             </div>
         </div>
 
         <div id="history-container">
-            <h2>HISTORY</h2>
+            <h2>元号回収</h2>
             <div id="history-list"></div>
         </div>
     </div>
@@ -61,6 +72,9 @@
         let isLocking = false;
         let gameInterval = null;
         let isGameStarted = false; 
+        let isGameOver = false;
+        let collectedEras = new Set();
+        const DROP_INTERVAL_MS = 1100;
 
         const fieldElement = document.getElementById('play-field');
         const chainOverlay = document.getElementById('chain-overlay');
@@ -69,6 +83,8 @@
         const next2Element = document.getElementById('next2');
         const historyListElement = document.getElementById('history-list');
         const startOverlay = document.getElementById('start-overlay');
+        const overlayTitleElement = document.getElementById('overlay-title');
+        const startButtonElement = document.getElementById('start-button');
 
         function init() {
             fieldElement.innerHTML = '';
@@ -82,18 +98,50 @@
             }
             
             initCharacterPool();
-            setNextPuyo();
-            draw();
+            resetGameState();
+            showOverlay('元号ぷよぷよ', 'START');
             
             window.addEventListener('keydown', handleInput);
         }
 
+        function showOverlay(title, buttonText) {
+            overlayTitleElement.textContent = title;
+            startButtonElement.textContent = buttonText;
+            startOverlay.style.display = 'flex';
+        }
+
+        function hideOverlay() {
+            startOverlay.style.display = 'none';
+        }
+
+        function resetGameState() {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            field = Array.from({ length: ROW }, () => Array(COL).fill(null));
+            score = 0;
+            currentPuyo = {
+                x1: 3, y1: 1, char1: '', color1: '',
+                x2: 3, y2: 0, char2: '', color2: '',
+                rot: 0 
+            };
+            nextPuyoData = { char1: '', color1: '', char2: '', color2: '' };
+            isLocking = false;
+            isGameStarted = false;
+            isGameOver = false;
+            collectedEras = new Set();
+            renderCollectionList();
+            setNextPuyo();
+            draw();
+        }
+
         function startGame() {
             if (isGameStarted) return;
+            resetGameState();
             isGameStarted = true;
-            startOverlay.style.display = 'none';
+            isGameOver = false;
+            hideOverlay();
             spawnPuyo();
-            gameInterval = setInterval(gameTick, 1000);
+            gameInterval = setInterval(gameTick, DROP_INTERVAL_MS);
         }
 
         function setNextPuyo() {
@@ -129,13 +177,47 @@
             currentPuyo.rot = 0;
 
             if (field[currentPuyo.y1][currentPuyo.x1] || field[currentPuyo.y2][currentPuyo.x2]) {
-                alert("GAME OVER\nSCORE: " + score);
-                clearInterval(gameInterval);
+                finishGame('gameover');
                 return false;
             }
             setNextPuyo();
             draw();
             return true;
+        }
+
+        function renderCollectionList() {
+            historyListElement.innerHTML = '';
+            eras.forEach(era => {
+                const item = document.createElement('div');
+                item.className = 'collection-item';
+                if (collectedEras.has(era)) {
+                    item.classList.add('collected');
+                }
+                item.textContent = era;
+                historyListElement.appendChild(item);
+            });
+        }
+
+        function collectMatchedEras(matchedEras) {
+            matchedEras.forEach(era => {
+                if (!collectedEras.has(era)) {
+                    collectedEras.add(era);
+                }
+            });
+            renderCollectionList();
+            if (collectedEras.size === eras.length) {
+                finishGame('clear');
+            }
+        }
+
+        function finishGame(reason) {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            isGameStarted = false;
+            isGameOver = true;
+            isLocking = false;
+            const title = reason === 'clear' ? 'CLEAR!' : 'GAME OVER';
+            showOverlay(title, 'RESTART');
         }
 
         function draw() {
@@ -335,6 +417,7 @@
                         const uniqueEras = [...new Set(matchResult.matchedEras)];
                         historyItem.textContent = uniqueEras.join('・');
                         historyListElement.insertBefore(historyItem, historyListElement.firstChild);
+                        collectMatchedEras(uniqueEras);
                     }
 
                     score += matchResult.totalScore;
@@ -350,7 +433,9 @@
             }
 
             isLocking = false;
-            spawnPuyo();
+            if (!isGameOver && isGameStarted) {
+                spawnPuyo();
+            }
         }
 
         function sleep(ms) {
